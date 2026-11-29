@@ -9602,6 +9602,17 @@
    "games": {
     "bathhouse": "auto"
    }
+  },
+  "tZuj3pIkMl4": {
+   "title": "【ホラゲ】雰囲気ヤバそうなところ来ちゃったな…?なんとか…する!!! |  夜間警備【百灯キョーコ/ホロライブ/アソビ★まわり隊!】",
+   "channel_id": "UCSjQDxud2HkAO2DVD3lwxmw",
+   "channel_name": "Hyakuto Kyoko",
+   "type": "stream",
+   "duration": 0,
+   "available_at": "2026-11-29T13:00:00.000Z",
+   "games": {
+    "night-security": "auto"
+   }
   }
  }
 }
