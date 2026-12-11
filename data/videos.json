@@ -9613,6 +9613,17 @@
    "games": {
     "night-security": "auto"
    }
+  },
+  "-ETsNmFtAfk": {
+   "title": "【〈物語〉シリーズコラボ】帰り道 / ラプラス・ダークネス(cover)【歌ってみた】",
+   "channel_id": "UCENwRMx5Yh42zWpzURebzTw",
+   "channel_name": "La+ Darknesss",
+   "type": "stream",
+   "duration": 0,
+   "available_at": "2026-12-11T10:00:00.000Z",
+   "games": {
+    "night-way-home": "pending"
+   }
   }
  }
 }
