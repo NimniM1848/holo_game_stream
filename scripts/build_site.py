@@ -53,6 +53,7 @@ CSS = (
     "[data-theme=\"dark\"]{" + vars_css(THEME_DARK) + "}\n"
     """
 *{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;line-height:1.7;font-size:15px}
 a{color:var(--ac);text-decoration:none}
@@ -98,8 +99,12 @@ select{border-radius:8px;padding:5px 8px}
 .wide{overflow:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card);max-height:75vh}
 table.mx{border-collapse:separate;border-spacing:0;font-size:13px}
 .mx th,.mx td{padding:4px 6px;text-align:center;border-bottom:1px solid var(--bd);white-space:nowrap}
-.mx thead th{position:sticky;top:0;background:var(--card);z-index:2;height:120px;vertical-align:bottom}
-.mx thead th a{writing-mode:vertical-rl;display:inline-block}
+.mx thead th{position:sticky;top:0;background:var(--card);z-index:2;vertical-align:bottom;padding-bottom:6px}
+.mx thead th{min-width:30px}
+.mx a.vt{display:block;width:1.4em;margin:0 auto;text-align:center;line-height:1}
+.vc{display:block;height:1.15em;line-height:1.15em}
+.vc.vr{transform:rotate(90deg)}
+.vg{display:block;height:.4em}
 .mx th.r,.mx td.r{position:sticky;left:0;background:var(--card);text-align:left;z-index:1;min-width:150px;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 .mx thead th.r{z-index:3}
 .mx td.on{background:var(--ac2)}
@@ -143,7 +148,7 @@ nav{flex-wrap:wrap;gap:4px 14px;order:9;width:100%}
 .wide:not(.tl){margin:0 -16px;border-radius:0;border-left:0;border-right:0;max-height:calc(100vh - 170px);max-height:calc(100dvh - 170px)}
 .mx th,.mx td{padding:3px 4px}
 .mx th.r,.mx td.r{min-width:76px;width:76px;max-width:76px;white-space:normal;word-break:break-all;font-size:11px;line-height:1.3;padding:3px 4px;overflow:visible;text-overflow:clip}
-.mx thead th{height:96px}
+.mx thead th{min-width:28px}
 .wide.tl{margin:0 -16px;border-radius:0;border-left:0;border-right:0;max-height:calc(100vh - 170px);max-height:calc(100dvh - 170px)}
 .tl th,.tl td{padding:3px;min-width:112px;width:112px}
 .tl th.r,.tl td.r{min-width:76px;width:76px;max-width:76px;font-size:11px;line-height:1.3;padding:3px 4px;word-break:break-all}
@@ -177,6 +182,8 @@ JS = r"""
     d.documentElement.setAttribute('data-theme',next);
     try{localStorage.setItem('theme',next)}catch(e){}
   });}
+
+  function hasG(el,g){return (' '+el.getAttribute('data-group')+' ').indexOf(' '+g+' ')>=0;}
 
   function press(group,btnEl){
     Array.prototype.forEach.call(group.querySelectorAll('.chip'),function(b){b.setAttribute('aria-pressed',b===btnEl?'true':'false');});
@@ -241,7 +248,7 @@ JS = r"""
       var n=0;
       items.forEach(function(it){
         var ok=(selT.value==='all'||it.getAttribute('data-talent')===selT.value)&&
-               (region==='all'||it.getAttribute('data-group')===region);
+               (region==='all'||hasG(it,region));
         it.hidden=!ok;if(ok)n++;
         list.appendChild(it);
       });
@@ -263,7 +270,7 @@ JS = r"""
     function tlApply(){
       var g=ts.value,rows=0,vs=0;
       Array.prototype.forEach.call(tl.rows,function(row){
-        var okG=(grp==='all'||row.getAttribute('data-group')===grp),n=0;
+        var okG=(grp==='all'||hasG(row,grp)),n=0;
         Array.prototype.forEach.call(row.querySelectorAll('.th'),function(a){
           var ok=(g==='all')||((' '+a.getAttribute('data-games')+' ').indexOf(' '+g+' ')>=0);
           a.hidden=!ok;if(ok)n++;
@@ -288,7 +295,7 @@ JS = r"""
       press(mxBar,b);
       var r=b.getAttribute('data-group');
       Array.prototype.forEach.call(mx.rows,function(row){
-        row.hidden=!(r==='all'||row.getAttribute('data-group')===r);
+        row.hidden=!(r==='all'||hasG(row,r));
       });
     });
   }
@@ -320,6 +327,25 @@ GROUPS = [
 ]
 GROUP_LABEL = {gid: label for gid, label, _ in GROUPS}
 GROUP_ORDER = {gid: i for i, (gid, _, _) in enumerate(GROUPS)}
+EXTRA_GROUPS = {}  # {channel_id: [兼任するグループid]}。data/extra_groups.json から読む
+
+
+def vertical_chars(text):
+    """作品名を1文字ずつ縦に積む。writing-mode: vertical-rl は iPhone の Safari の表の中で崩れたため使わない。
+    長音符や波線は、横書きのままだと横棒になるので、90度回して縦棒にする。"""
+    out = []
+    for ch in text:
+        if ch.isspace():
+            out.append('<span class="vg" aria-hidden="true"></span>')
+        elif ch in "ー－―〜～-":
+            out.append(f'<span class="vc vr" aria-hidden="true">{esc(ch)}</span>')
+        else:
+            out.append(f'<span class="vc" aria-hidden="true">{esc(ch)}</span>')
+    return "".join(out)
+
+
+def group_label(t):
+    return "・".join(GROUP_LABEL[g] for g in t["groups"])
 
 
 def esc(s) -> str:
@@ -406,7 +432,7 @@ def video_row(v, root, show_game=None, games_by_id=None, show_talent=True):
             g = games_by_id[gid]
             tags += f' <a class="tag" href="{root}games/{esc(gid)}/index.html">{esc(g["ja"])}</a>'
     return (
-        f'<li class="item" data-ts="{v["ts"]}" data-talent="{esc(v["channel_id"])}" data-group="{v["group"]}">'
+        f'<li class="item" data-ts="{v["ts"]}" data-talent="{esc(v["channel_id"])}" data-group="{" ".join(v["groups"])}">'
         f'<a href="{url}" target="_blank" rel="noopener"><img src="{thumb}" alt="" loading="lazy" width="192" height="108"></a>'
         f'<div><a class="t" href="{url}" target="_blank" rel="noopener">{esc(v["title"])}</a>'
         f'<div class="m">{" ・ ".join(meta)}{tags}</div></div></li>'
@@ -436,12 +462,14 @@ def collect_published(games, raw, chmap, ja):
         grp = group_of(chmap.get(cid))
         if grp is None:  # Misc / Official / CN / Holostars / 不明 は載せない
             continue
+        groups = [grp] + [g for g in EXTRA_GROUPS.get(cid, []) if g != grp and g in GROUP_LABEL]
         out.append({
             "id": vid,
             "title": r.get("title") or "",
             "channel_id": cid,
             "channel_name": display_name(r.get("channel_name") or "不明", ja),
-            "group": grp,
+            "group": grp,      # 表示・並び順に使う主たるグループ
+            "groups": groups,  # 絞り込みに使う所属（兼任を含む）
             "date": jst_date(dt),
             "day": dt.astimezone(JST).date() if dt else None,
             "ts": int(dt.timestamp()) if dt else 0,
@@ -453,6 +481,10 @@ def collect_published(games, raw, chmap, ja):
 
 def build(data_dir: Path, out_dir: Path):
     games, raw, chmap, ja = load(data_dir)
+    EXTRA_GROUPS.clear()
+    ex_path = data_dir / "extra_groups.json"
+    if ex_path.exists():
+        EXTRA_GROUPS.update(json.loads(ex_path.read_text(encoding="utf-8"))["extra_groups"])
     games_by_id = {g["id"]: g for g in games}
     vids = collect_published(games, raw, chmap, ja)
 
@@ -464,7 +496,7 @@ def build(data_dir: Path, out_dir: Path):
     talents = {}
     for v in vids:
         t = talents.setdefault(v["channel_id"], {"id": v["channel_id"], "name": v["channel_name"],
-                                                  "group": v["group"], "by_game": {}, "vids": []})
+                                                  "group": v["group"], "groups": v["groups"], "by_game": {}, "vids": []})
         t["vids"].append(v)
         for gid in v["games"]:
             t["by_game"].setdefault(gid, []).append(v)
@@ -529,7 +561,7 @@ def build(data_dir: Path, out_dir: Path):
             opts = '<option value="all">全員</option>' + "".join(
                 f'<option value="{esc(cid)}">{esc(n)}（{c}）</option>'
                 for cid, (n, c) in sorted(tal.items(), key=lambda kv: kv[1][0].lower()))
-            regs = sorted({v["group"] for v in vs}, key=GROUP_ORDER.get)
+            regs = sorted({g for v in vs for g in v["groups"]}, key=GROUP_ORDER.get)
             chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">すべて</button>' + "".join(
                 f'<button class="chip" type="button" data-group="{r}" aria-pressed="false">{GROUP_LABEL[r]}</button>' for r in regs)
             body = (
@@ -558,7 +590,7 @@ def build(data_dir: Path, out_dir: Path):
                      f'<span class="mu">（{len(vs)}件）</span></h2><ul class="list">'
                      + "".join(video_row(v, "../../", show_talent=False) for v in vs) + "</ul>")
         body = (f'<p class="sub"><a href="../../matrix/index.html">タレント×作品</a> › </p>'
-                f'<h1>{esc(t["name"])}</h1><p class="sub">{GROUP_LABEL[t["group"]]} ・ 合計 {total}件</p>{secs}')
+                f'<h1>{esc(t["name"])}</h1><p class="sub">{group_label(t)} ・ 合計 {total}件</p>{secs}')
         pages[f"talents/{t['id']}/index.html"] = page(f"{t['name']} - {SITE_TITLE}", body, "../../")
 
     # ---- タイムライン ----
@@ -613,9 +645,9 @@ def build(data_dir: Path, out_dir: Path):
                           f'data-games="{esc(" ".join(v["games"]))}" title="{esc(tip)}">'
                           f'<img src="https://i.ytimg.com/vi/{esc(v["id"])}/mqdefault.jpg" alt="{esc(tip)}" loading="lazy" width="144" height="81"></a>')
             tds += f'<td class="{" ".join(cls)}">{inner}</td>'
-        trows += (f'<tr data-group="{t["group"]}"><td class="r"><a href="../talents/{esc(t["id"])}/index.html">{esc(t["name"])}</a>'
-                  f'<div class="note">{esc(GROUP_LABEL[t["group"]])}</div></td>{tds}</tr>')
-    tregs = sorted({t["group"] for t in tl_order}, key=GROUP_ORDER.get)
+        trows += (f'<tr data-group="{" ".join(t["groups"])}"><td class="r"><a href="../talents/{esc(t["id"])}/index.html">{esc(t["name"])}</a>'
+                  f'<div class="note">{esc(group_label(t))}</div></td>{tds}</tr>')
+    tregs = sorted({g for t in tl_order for g in t["groups"]}, key=GROUP_ORDER.get)
     tchips = '<button class="chip" type="button" data-group="all" aria-pressed="true">すべて</button>' + "".join(
         f'<button class="chip" type="button" data-group="{r}" aria-pressed="false">{GROUP_LABEL[r]}</button>' for r in tregs)
     gopts = '<option value="all">すべての作品</option>' + "".join(
@@ -637,7 +669,8 @@ def build(data_dir: Path, out_dir: Path):
     # ---- 一覧表 ----
     order = sorted(talents.values(), key=lambda t: (GROUP_ORDER[t["group"]], -sum(len(x) for x in t["by_game"].values()), t["name"].lower()))  # グループ順（タイムラインと同じ）、同グループ内は配信数の多い順
     head_cells = "".join(
-        f'<th title="{esc(g["en"])}"><a href="../games/{esc(g["id"])}/index.html">{esc(g["ja"])}</a></th>' for g in games)
+        f'<th title="{esc(g["en"])}"><a class="vt" href="../games/{esc(g["id"])}/index.html" aria-label="{esc(g["ja"])}">{vertical_chars(g["ja"])}</a></th>'
+        for g in games)
     rows = ""
     for t in order:
         cells = ""
@@ -645,8 +678,8 @@ def build(data_dir: Path, out_dir: Path):
             n = len(t["by_game"].get(g["id"], []))
             cells += (f'<td class="on"><a href="../talents/{esc(t["id"])}/index.html#{esc(g["id"])}">{n}</a></td>'
                       if n else "<td></td>")
-        rows += f'<tr data-group="{t["group"]}"><td class="r"><a href="../talents/{esc(t["id"])}/index.html">{esc(t["name"])}</a></td>{cells}</tr>'
-    regs = sorted({t["group"] for t in order}, key=GROUP_ORDER.get)
+        rows += f'<tr data-group="{" ".join(t["groups"])}"><td class="r"><a href="../talents/{esc(t["id"])}/index.html">{esc(t["name"])}</a></td>{cells}</tr>'
+    regs = sorted({g for t in order for g in t["groups"]}, key=GROUP_ORDER.get)
     chips = '<button class="chip" type="button" data-group="all" aria-pressed="true">すべて</button>' + "".join(
         f'<button class="chip" type="button" data-group="{r}" aria-pressed="false">{GROUP_LABEL[r]}</button>' for r in regs)
     body = (
